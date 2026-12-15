@@ -153,6 +153,9 @@ export default function BuilderConsole({
   emptyMessage,
   frozen = false,
   frozenReason,
+  unavailable = false,
+  initialDraft = "",
+  onDraftChange,
   answerWithOptions = false,
   canAttach = false,
   attachHold,
@@ -162,9 +165,17 @@ export default function BuilderConsole({
   scrollRef,
   active = true,
 }) {
-  const [state, dispatch] = useReducer(composerReducer, INITIAL);
+  const [state, dispatch] = useReducer(composerReducer, INITIAL, (initial) => ({
+    ...initial,
+    draft: initialDraft || "",
+  }));
   const { canEdit } = useSimulationAccess();
   const { draft, scaffolds, files } = state;
+  const draftChangeRef = useRef(onDraftChange);
+  draftChangeRef.current = onDraftChange;
+  useEffect(() => {
+    draftChangeRef.current?.(draft);
+  }, [draft]);
   const fileRef = useRef(null);
   const theme = useTheme();
   const listRef = useRef(null);
@@ -327,7 +338,7 @@ export default function BuilderConsole({
   // Keep typing enabled while building so users can draft messages; block send
   // with an inline note without clearing the draft.
   const locked = frozen || !canEdit;
-  const hardLocked = !canEdit || answerWithOptions;
+  const hardLocked = !canEdit || answerWithOptions || unavailable;
   const buildingBlocked = !hardLocked && (frozen || running);
   // An open question that takes only its options holds the composer too, saying so.
   const blocked = hardLocked || buildingBlocked;
@@ -875,6 +886,9 @@ BuilderConsole.propTypes = {
   preComposer: PropTypes.node,
   frozen: PropTypes.bool,
   frozenReason: PropTypes.string,
+  unavailable: PropTypes.bool,
+  initialDraft: PropTypes.string,
+  onDraftChange: PropTypes.func,
   // The open question takes only one of its options; free text is held.
   answerWithOptions: PropTypes.bool,
   // Shows the paperclip; `onSend` then gets `(text, files)`.
